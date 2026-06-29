@@ -13,8 +13,12 @@ export class SendgridAdapter {
   private readonly enabled: boolean;
 
   constructor(private readonly config: AppConfig) {
-    this.enabled = !!this.config.sendgrid.apiKey;
-    if (this.enabled) sgMail.setApiKey(this.config.sendgrid.apiKey);
+    const key = this.config.sendgrid.apiKey;
+    // Real SendGrid keys are `SG.<~66 chars>`. A short/placeholder key (e.g. "SG.xxx")
+    // is treated as "not configured" → dev logging instead of a doomed 401 call.
+    this.enabled = !!key && key.startsWith('SG.') && key.length >= 40;
+    if (this.enabled) sgMail.setApiKey(key);
+    else this.logger.warn('SendGrid not configured — emails will be logged, not sent.');
   }
 
   async send(input: {
@@ -24,7 +28,11 @@ export class SendgridAdapter {
   }): Promise<{ ok: boolean; response: Record<string, unknown> }> {
     assertNotInTransaction('SendGrid.send');
     if (!this.enabled) {
-      this.logger.log(`[email:dev] to=${input.to} subject="${input.subject}"`);
+      // Dev mode (no SendGrid key): log the full message so links (e.g. email verification)
+      // are usable locally without a real mail server.
+      this.logger.log(
+        `[email:dev] to=${input.to} subject="${input.subject}"\n${input.text}`,
+      );
       return { ok: true, response: { dev: true } };
     }
     try {

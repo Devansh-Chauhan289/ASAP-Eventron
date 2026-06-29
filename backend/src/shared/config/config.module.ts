@@ -56,6 +56,12 @@ export class AppConfig {
       refreshTtl: this.req('JWT_REFRESH_TTL'),
     };
   }
+  get google() {
+    return { clientId: this.req('GOOGLE_CLIENT_ID') };
+  }
+  get frontendUrl() {
+    return this.req('FRONTEND_URL');
+  }
   get stripe() {
     const secretKey = this.req('STRIPE_SECRET_KEY');
     const mode = this.req('PAYMENTS_MODE');

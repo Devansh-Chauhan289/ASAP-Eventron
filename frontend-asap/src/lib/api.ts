@@ -217,6 +217,33 @@ export const auth = {
     return res;
   },
 
+  /** Sign in with a Google ID token (credential from Google Identity Services). */
+  async google(idToken: string): Promise<AuthResponse> {
+    const res = await apiFetch<AuthResponse>("/auth/google", {
+      method: "POST",
+      body: { idToken },
+      _noAuth: true,
+    });
+    setTokens(res.tokens);
+    storeUser(res.user);
+    return res;
+  },
+
+  verifyEmail(token: string): Promise<{ verified: boolean }> {
+    return apiFetch<{ verified: boolean }>("/auth/verify-email", {
+      method: "POST",
+      body: { token },
+      _noAuth: true,
+    });
+  },
+
+  resendVerification(): Promise<{ sent: boolean }> {
+    return apiFetch<{ sent: boolean }>("/auth/resend-verification", {
+      method: "POST",
+      body: {},
+    });
+  },
+
   async logout(): Promise<void> {
     const refreshToken = getRefreshToken();
     try {

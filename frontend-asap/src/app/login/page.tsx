@@ -3,10 +3,10 @@
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { motion } from "framer-motion";
-import { Mail, Lock, AlertCircle } from "lucide-react";
-import { auth } from "@/lib/api";
-import { ApiClientError } from "@/lib/api";
+import { Mail, Lock, AlertCircle, Loader2 } from "lucide-react";
+import { auth, ApiClientError } from "@/lib/api";
+import { AuthLayout, Field } from "@/components/auth/AuthLayout";
+import { GoogleAuthButton, OrDivider } from "@/components/auth/GoogleAuthButton";
 
 function LoginForm() {
   const router = useRouter();
@@ -26,72 +26,54 @@ function LoginForm() {
       router.push(next);
     } catch (err) {
       setError(
-        err instanceof ApiClientError
-          ? err.message
-          : "Sign in failed. Please try again.",
+        err instanceof ApiClientError ? err.message : "Sign in failed. Try again.",
       );
       setLoading(false);
     }
   };
 
   return (
-    <form
-      onSubmit={handleSignIn}
-      className="w-full max-w-sm rounded-lg bg-white p-8 card-shadow"
-    >
-      <Link href="/" className="mb-6 flex items-center justify-center gap-1">
-        <span className="text-2xl font-extrabold text-primary">ASAP</span>
-        <span className="text-2xl font-extrabold text-ink-primary">Eventron</span>
-      </Link>
-
-      <h1 className="text-center text-xl font-bold text-ink-primary">
-        Welcome back
-      </h1>
-      <p className="mt-1 text-center text-sm text-ink-secondary">
-        Sign in to plan events and book travel.
-      </p>
-
+    <>
       {error && (
-        <div className="mt-4 flex items-start gap-2 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
+        <div className="mb-4 flex items-start gap-2 rounded-lg bg-red-50 px-3 py-2.5 text-sm text-red-700">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
-      <div className="mt-6 space-y-3">
-        <div className="flex items-center gap-2 rounded-md border border-gray-200 px-3 py-2.5">
-          <Mail className="h-4 w-4 text-ink-secondary" />
-          <input
-            type="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="w-full text-sm outline-none"
-            placeholder="Email"
-          />
-        </div>
-        <div className="flex items-center gap-2 rounded-md border border-gray-200 px-3 py-2.5">
-          <Lock className="h-4 w-4 text-ink-secondary" />
-          <input
-            type="password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="w-full text-sm outline-none"
-            placeholder="Password"
-          />
-        </div>
-      </div>
+      <GoogleAuthButton
+        onSuccess={() => router.push(next)}
+        onError={(m) => setError(m)}
+      />
+      <OrDivider />
 
-      <button
-        type="submit"
-        disabled={loading}
-        className="mt-6 w-full rounded-md bg-primary py-3 font-semibold text-white transition-colors hover:bg-primary-600 disabled:opacity-60"
-      >
-        {loading ? "Signing in…" : "Sign In"}
-      </button>
+      <form onSubmit={handleSignIn} className="space-y-3">
+        <Field
+          icon={<Mail className="h-4 w-4" />}
+          type="email"
+          placeholder="Email"
+          value={email}
+          onChange={setEmail}
+        />
+        <Field
+          icon={<Lock className="h-4 w-4" />}
+          type="password"
+          placeholder="Password"
+          value={password}
+          onChange={setPassword}
+        />
 
-      <p className="mt-4 text-center text-sm text-ink-secondary">
+        <button
+          type="submit"
+          disabled={loading}
+          className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-3 font-semibold text-white shadow-sm transition-all hover:bg-primary-600 hover:shadow-md disabled:opacity-60"
+        >
+          {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+          {loading ? "Signing in…" : "Sign In"}
+        </button>
+      </form>
+
+      <p className="mt-5 text-center text-sm text-ink-secondary">
         New to ASAP?{" "}
         <Link
           href={`/register?next=${encodeURIComponent(next)}`}
@@ -100,26 +82,16 @@ function LoginForm() {
           Create an account
         </Link>
       </p>
-    </form>
+    </>
   );
 }
 
 export default function LoginPage() {
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-bg-dark p-4">
-      <div className="pointer-events-none absolute inset-0">
-        <div className="absolute -left-20 top-10 h-72 w-72 animate-float rounded-full bg-primary/40 blur-3xl" />
-        <div className="absolute bottom-0 right-0 h-80 w-80 animate-float-slow rounded-full bg-tag-recommended/30 blur-3xl" />
-      </div>
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="relative z-10 w-full max-w-sm"
-      >
-        <Suspense fallback={null}>
-          <LoginForm />
-        </Suspense>
-      </motion.div>
-    </div>
+    <AuthLayout title="Welcome back" subtitle="Sign in to plan events and book travel.">
+      <Suspense fallback={null}>
+        <LoginForm />
+      </Suspense>
+    </AuthLayout>
   );
 }

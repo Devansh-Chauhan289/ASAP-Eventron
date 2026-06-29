@@ -1,0 +1,87 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# ASAP — whole-stack runner. One command starts everything:
+#
+#     docker compose up -d --build
+#
+# Brings up: Postgres + Redis + backend (NestJS, :1201) + frontend (Next.js, :3000).
+# The backend runs `prisma migrate deploy` on start and self-seeds the ledger.
+#
+# First time / after stopping the old standalone containers:
+#     docker rm -f asap-postgres redis-server   # free :5432 / :6379 if they're running
+#     docker compose up -d --build
+#
+# Open:  frontend → http://localhost:3000   ·   backend/docs → http://localhost:1201/api/v1/docs
+# Logs:  docker compose logs -f backend       Stop: docker compose down   (add -v to wipe the DB)
+# ─────────────────────────────────────────────────────────────────────────────
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: asap-db
+    environment:
+      POSTGRES_USER: asap
+      POSTGRES_PASSWORD: asap
+      POSTGRES_DB: asap
+    ports:
+      - "5432:5432"
+    volumes:
+      - asap_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U asap"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  redis:
+    image: redis:7-alpine
+    container_name: asap-redis
+    # noeviction: BullMQ jobs are durable and must never be evicted.
+    command: redis-server --maxmemory-policy noeviction
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  backend:
+    build:
+      context: ./backend
+    container_name: asap-backend
+    # Loads STRIPE_*, TICKETMASTER_*, JWT_*, SENDGRID_* etc. from your backend/.env …
+    env_file:
+      - ./backend/.env
+    # … then overrides the host-specific connection vars to reach the compose services.
+    environment:
+      NODE_ENV: production
+      PORT: "1201"
+      DATABASE_URL: postgresql://asap:asap@postgres:5432/asap?schema=public
+      DIRECT_URL: postgresql://asap:asap@postgres:5432/asap?schema=public
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      ALLOWED_ORIGINS: http://localhost:3000
+    ports:
+      - "1201:1201"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend-asap
+      args:
+        # The browser runs on the host, so it reaches the backend at the published port.
+        NEXT_PUBLIC_API_URL: http://localhost:1201/api/v1
+    container_name: asap-frontend
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  asap_pgdata:

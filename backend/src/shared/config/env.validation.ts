@@ -30,6 +30,11 @@ export const envSchema = z.object({
   JWT_ACCESS_TTL: z.coerce.number().int().positive().default(900),
   JWT_REFRESH_TTL: z.coerce.number().int().positive().default(2592000),
 
+  // Google OAuth (sign-in). Empty disables the Google button + endpoint.
+  GOOGLE_CLIENT_ID: z.string().optional().default(''),
+  // Public base URL of the frontend — used to build email-verification links.
+  FRONTEND_URL: z.string().default('http://localhost:3000'),
+
   STRIPE_SECRET_KEY: z.string().default('sk_test_placeholder'),
   STRIPE_WEBHOOK_SECRET: z.string().default('whsec_placeholder'),
   // 'live' = call real Stripe; 'mock' = in-memory fake (dev/testing, no keys);

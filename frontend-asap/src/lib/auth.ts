@@ -19,6 +19,8 @@ export interface AuthUser {
   email: string;
   displayName: string;
   phone?: string | null;
+  emailVerified?: boolean;
+  avatarUrl?: string | null;
   createdAt?: string;
 }
 

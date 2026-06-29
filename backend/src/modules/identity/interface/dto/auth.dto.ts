@@ -36,6 +36,18 @@ export class RefreshDto {
   refreshToken!: string;
 }
 
+export class GoogleSignInDto {
+  @IsString()
+  @MinLength(10)
+  idToken!: string;
+}
+
+export class VerifyEmailDto {
+  @IsString()
+  @MinLength(10)
+  token!: string;
+}
+
 export class RegisterDeviceDto {
   @IsString()
   token!: string;

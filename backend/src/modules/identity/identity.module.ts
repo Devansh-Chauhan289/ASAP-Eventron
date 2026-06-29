@@ -4,6 +4,7 @@ import { AuthController } from './interface/auth.controller';
 import { MeController } from './interface/me.controller';
 import { AuthService } from './application/auth.service';
 import { UserRepository } from './infrastructure/user.repository';
+import { GoogleVerifier } from './infrastructure/google-verifier';
 import { UsersFacade } from './users.facade';
 
 /**
@@ -14,7 +15,7 @@ import { UsersFacade } from './users.facade';
 @Module({
   imports: [JwtModule.register({})],
   controllers: [AuthController, MeController],
-  providers: [AuthService, UserRepository, UsersFacade],
+  providers: [AuthService, UserRepository, GoogleVerifier, UsersFacade],
   exports: [JwtModule, UsersFacade],
 })
 export class IdentityModule {}

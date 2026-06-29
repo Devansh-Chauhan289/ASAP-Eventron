@@ -8,8 +8,18 @@ import {
 import { ApiTags } from '@nestjs/swagger';
 import { Request } from 'express';
 import { AuthService } from '../application/auth.service';
-import { LoginDto, RefreshDto, RegisterDto } from './dto/auth.dto';
+import {
+  GoogleSignInDto,
+  LoginDto,
+  RefreshDto,
+  RegisterDto,
+  VerifyEmailDto,
+} from './dto/auth.dto';
 import { Public } from '@shared/common/decorators/public.decorator';
+import {
+  CurrentUser,
+  AuthUser,
+} from '@shared/common/decorators/current-user.decorator';
 
 @ApiTags('auth')
 @Controller({ path: 'auth', version: '1' })
@@ -32,6 +42,31 @@ export class AuthController {
       userAgent: req.header('user-agent'),
       ip: req.ip,
     });
+  }
+
+  @Public()
+  @Post('google')
+  @HttpCode(200)
+  google(@Body() dto: GoogleSignInDto, @Req() req: Request) {
+    return this.auth.googleSignIn({
+      idToken: dto.idToken,
+      userAgent: req.header('user-agent'),
+      ip: req.ip,
+    });
+  }
+
+  @Public()
+  @Post('verify-email')
+  @HttpCode(200)
+  verifyEmail(@Body() dto: VerifyEmailDto) {
+    return this.auth.verifyEmail(dto.token);
+  }
+
+  @Post('resend-verification')
+  @HttpCode(202)
+  async resendVerification(@CurrentUser() user: AuthUser) {
+    await this.auth.resendVerification(user.userId);
+    return { sent: true };
   }
 
   @Public()

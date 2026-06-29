@@ -34,6 +34,64 @@ export class UserRepository {
     });
   }
 
+  findByGoogleId(googleId: string) {
+    return this.prisma.user.findUnique({ where: { googleId } });
+  }
+
+  createGoogleUser(input: {
+    email: string;
+    displayName: string;
+    googleId: string;
+    avatarUrl?: string;
+  }) {
+    // Google verified the email → mark verified, no password credential.
+    return this.prisma.user.create({
+      data: { ...input, emailVerified: true },
+    });
+  }
+
+  linkGoogle(id: string, googleId: string, avatarUrl?: string) {
+    return this.prisma.user.update({
+      where: { id },
+      data: { googleId, emailVerified: true, ...(avatarUrl ? { avatarUrl } : {}) },
+    });
+  }
+
+  markEmailVerified(id: string) {
+    return this.prisma.user.update({
+      where: { id },
+      data: { emailVerified: true },
+    });
+  }
+
+  // ── email tokens (verification) ──────────────────────────
+  createEmailToken(input: {
+    userId: string;
+    tokenHash: string;
+    type?: 'VERIFY' | 'PASSWORD_RESET';
+    expiresAt: Date;
+  }) {
+    return this.prisma.emailToken.create({
+      data: {
+        userId: input.userId,
+        tokenHash: input.tokenHash,
+        type: input.type ?? 'VERIFY',
+        expiresAt: input.expiresAt,
+      },
+    });
+  }
+
+  findEmailToken(tokenHash: string) {
+    return this.prisma.emailToken.findUnique({ where: { tokenHash } });
+  }
+
+  consumeEmailToken(id: string) {
+    return this.prisma.emailToken.update({
+      where: { id },
+      data: { usedAt: new Date() },
+    });
+  }
+
   updateProfile(id: string, data: { displayName?: string; phone?: string }) {
     return this.prisma.user.update({ where: { id }, data });
   }

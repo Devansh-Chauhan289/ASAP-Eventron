@@ -1,0 +1,10 @@
+node_modules
+dist
+coverage
+.git
+*.log
+# Secrets are injected at runtime via docker-compose env_file/environment — not baked into the image.
+.env
+.env.*
+!.env.example
+scratchpad

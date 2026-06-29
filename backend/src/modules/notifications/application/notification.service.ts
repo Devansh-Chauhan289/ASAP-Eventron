@@ -27,6 +27,10 @@ const TEMPLATES: Record<string, (d: Record<string, unknown>) => { subject: strin
     subject: 'Your trip was cancelled',
     text: 'We were unable to complete your booking, so it has been cancelled. You were not charged.',
   }),
+  verify_email: (d) => ({
+    subject: 'Verify your ASAP email address',
+    text: `Hi ${String(d.displayName ?? 'there')},\n\nWelcome to ASAP! Please confirm your email address by opening this link:\n\n${String(d.verifyUrl ?? '')}\n\nThis link expires in 24 hours. If you didn't sign up, you can ignore this email.`,
+  }),
 };
 
 /**
