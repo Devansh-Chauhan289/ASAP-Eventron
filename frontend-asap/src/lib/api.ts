@@ -274,6 +274,9 @@ export const api = {
     to?: string;
     limit?: number;
     cursor?: string;
+    /** Comma-separated: music, sports, arts, misc. */
+    category?: string;
+    sort?: "relevance" | "date";
   }) {
     return apiFetch<Paginated<unknown>>("/events/search", { query: params });
   },

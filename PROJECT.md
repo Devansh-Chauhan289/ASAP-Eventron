@@ -162,7 +162,7 @@ npm run dev                          # Next.js on :3000  (CORS-allowed by backen
 
 - `POST /auth/register · /auth/login · /auth/refresh · /auth/logout`, `GET /me`
 - `POST /auth/google` (ID token → find/create user), `POST /auth/verify-email` (token), `POST /auth/resend-verification`
-- `GET /events/search`, `GET /events/{externalId}`, `GET /recommendations/trip`
+- `GET /events/search` (paginated: `limit`, `cursor`, `category=music,sports,arts,misc`, `sort=relevance|date`, `q`, `city`, `from`, `to`), `GET /events/{externalId}`, `GET /recommendations/trip`
 - `POST /trips` (create from anchor), `GET /trips`, `GET /trips/{id}`
 - `POST /trips/{id}/quote`, `POST /trips/{id}/checkout` (→ Stripe clientSecret), `POST /trips/{id}/confirm` (202 → poll)
 - `GET /trips/{id}/cancellation-quote`, `POST /trips/{id}/cancel`
@@ -172,7 +172,8 @@ npm run dev                          # Next.js on :3000  (CORS-allowed by backen
 ## 9. Frontend wiring status
 
 - **Auth**: real (login + register pages → backend, Bearer tokens in localStorage + cookie, 401→refresh). `src/lib/auth.ts`, `src/lib/api.ts`.
-- **Events** (list, detail, home, dashboard): **real Ticketmaster data** via the backend (mock fallback only on failure). Mapper: `src/lib/map.ts`.
+- **Events** (landing `/`, list, detail, home, dashboard): **real Ticketmaster data** via the backend (mock fallback only on failure). Mapper: `src/lib/map.ts`. `/events` uses infinite scroll over backend pages + server-side category filter; `mergeEvents` folds a residency split across pages into one card.
+- **Still mock-only:** `/profile` (doesn't call `GET /me`), `/transport`.
 - **Checkout**: creates a real trip → Stripe Elements → confirm → poll. `src/app/checkout/page.tsx`, `src/components/checkout/*`.
 - **Trips/refunds**: `src/app/trips/page.tsx` lists real trips + cancel modal with `RefundTimeline`.
 - **Dashboard**: real trips + real events; transport/stay shown as "coming next" (no backend yet).
@@ -206,6 +207,13 @@ A **multi-date / residency grouping** feature is being added (possibly in a para
 ---
 
 ## 14. Build Log (newest first — append when a feature is built AND verified running; see §0)
+
+### 2026-10-22 — Paginated event search + infinite scroll + live landing page  (session: audit+events-paging)
+- What: `/events/search` now really paginates (cursor = Ticketmaster page; fetches 4× `limit` raw events per page so residency grouping still fills a page; stops at TM's 1000-deep cap) and filters by category server-side. `/events` page has true infinite scroll (was a client-side "Load More" over a single 24-event fetch that grouped down to ~5 cards). Landing page `/` Featured Events now uses live data. Fixed the dead "Modern Art Gala" mock image. TM "unavailable" errors now log the cause (HTTP status/timeout).
+- Files: backend `provider-integration/domain/event-provider.port.ts`, `provider-integration/infrastructure/ticketmaster.adapter.ts`, `discovery/{application/discovery.service.ts,interface/discovery.controller.ts}`; frontend `app/events/page.tsx`, `app/page.tsx`, `lib/{api,map,data}.ts`.
+- Verified: backend `tsc` clean; live API — page0 15 cards → cursor 1 → 23 cards → cursor 2, `category=arts` filters, deep-page cap returns `hasMore:false`; frontend `npm run build` clean (13 routes). Not clicked through in a browser.
+- Notes: `sort=date` is supported by the API but not offered in the UI — TM's date order is dominated by parking passes / virtual add-ons. Price sorts are client-side over loaded pages. TM free tier is ~5 req/s; rapid bursts can 429 → `PROVIDER_UNAVAILABLE`.
+- Affects: §8 (search params), §9 (events wiring, mock-only pages).
 
 ### 2026-06-29 — Google sign-in + email verification + auth UI redesign  (session: phase1+refunds)
 - What: "Continue with Google" (server verifies the Google ID token, find/create/link user), email verification on register (single-use hashed `EmailToken`, 24h, verify + resend endpoints), and a premium split-screen redesign of login/register + a `/verify-email` page.

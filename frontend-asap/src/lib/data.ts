@@ -205,7 +205,7 @@ export const events: EventItem[] = [
     time: "6:00 PM",
     venue: "The Met",
     city: "New York",
-    image: img("photo-1499781350541-7783f6c6a0c8"),
+    image: img("photo-1536924940846-227afb31e2a5"),
     price: money(40),
     rating: 4.7,
     reviewCount: 220,

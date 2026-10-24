@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import {
@@ -16,7 +17,10 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { EventCard } from "@/components/EventCard";
 import { Reveal } from "@/components/Reveal";
-import { featuredEvents } from "@/lib/data";
+import { featuredEvents as mockFeatured } from "@/lib/data";
+import { api } from "@/lib/api";
+import { mapApiEvent, type ApiEvent } from "@/lib/map";
+import type { EventItem } from "@/lib/types";
 
 const FEATURES = [
   {
@@ -62,6 +66,25 @@ const TESTIMONIALS = [
 ];
 
 export default function LandingPage() {
+  // Live Ticketmaster events; null while loading, sample data if the backend is down.
+  const [featured, setFeatured] = useState<EventItem[] | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .searchEvents({ limit: 8 })
+      .then((res) => {
+        const events = (res.data as ApiEvent[]).map(mapApiEvent).slice(0, 8);
+        if (!cancelled) setFeatured(events.length ? events : mockFeatured);
+      })
+      .catch(() => {
+        if (!cancelled) setFeatured(mockFeatured);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   return (
     <div className="min-h-screen bg-bg">
       <Navbar />
@@ -181,7 +204,14 @@ export default function LandingPage() {
           </Reveal>
 
           <div className="no-scrollbar flex gap-5 overflow-x-auto pb-4">
-            {featuredEvents.map((event) => (
+            {featured === null
+              ? Array.from({ length: 4 }, (_, i) => (
+                  <div
+                    key={i}
+                    className="h-[360px] w-[300px] shrink-0 animate-pulse rounded-lg bg-gray-100"
+                  />
+                ))
+              : featured.map((event) => (
               <EventCard key={event.id} event={event} variant="featured" />
             ))}
           </div>

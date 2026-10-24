@@ -5,7 +5,9 @@ import { AppConfig } from '@shared/config/config.module';
 import { assertNotInTransaction } from '@shared/prisma/tx-context';
 import { ProviderUnavailableError } from '@shared/common/errors/domain-error';
 import {
+  EventCategory,
   EventProviderPort,
+  EventSearchPage,
   EventSearchQuery,
   NormalizedEvent,
   ReserveEventInput,
@@ -15,6 +17,15 @@ import { CircuitBreaker } from './circuit-breaker';
 import { ProviderRequestRepository } from './provider-request.repository';
 
 const PROVIDER: ProviderName = 'TICKETMASTER';
+const RAW_PER_SHOW = 4;
+const TM_MAX_PAGE_SIZE = 200;
+const TM_MAX_DEPTH = 1000;
+const TM_SEGMENTS: Record<EventCategory, string> = {
+  music: 'Music',
+  sports: 'Sports',
+  arts: 'Arts & Theatre',
+  misc: 'Miscellaneous',
+};
 
 /**
  * Ticketmaster adapter (Section 12). search/getEvent hit the real Discovery API (read-only).
@@ -35,21 +46,43 @@ export class TicketmasterAdapter implements EventProviderPort {
     private readonly providerRequests: ProviderRequestRepository,
   ) {}
 
-  async search(query: EventSearchQuery): Promise<NormalizedEvent[]> {
+  async search(query: EventSearchQuery): Promise<EventSearchPage> {
     assertNotInTransaction('Ticketmaster.search');
+    // Residencies collapse many raw events into one show (see groupByShow), so fetch
+    // several raw events per requested show to keep pages reasonably full.
+    const size = Math.min(query.limit * RAW_PER_SHOW, TM_MAX_PAGE_SIZE);
+    const page = query.page ?? 0;
     const url = new URL(`${this.config.ticketmaster.baseUrl}/events.json`);
     url.searchParams.set('apikey', this.config.ticketmaster.apiKey);
-    url.searchParams.set('size', String(query.limit));
+    url.searchParams.set('size', String(size));
+    url.searchParams.set('page', String(page));
+    url.searchParams.set(
+      'sort',
+      query.sort === 'date' ? 'date,asc' : 'relevance,desc',
+    );
     if (query.q) url.searchParams.set('keyword', query.q);
     if (query.city) url.searchParams.set('city', query.city);
     if (query.from) url.searchParams.set('startDateTime', query.from);
     if (query.to) url.searchParams.set('endDateTime', query.to);
+    if (query.categories?.length) {
+      url.searchParams.set(
+        'segmentName',
+        query.categories.map((c) => TM_SEGMENTS[c]).join(','),
+      );
+    }
 
     const json = await this.breaker.run(PROVIDER, () =>
       this.getJson(url.toString()),
     );
     const events = (json?._embedded?.events ?? []) as TmEvent[];
-    return this.groupByShow(events);
+    const totalPages: number = json?.page?.totalPages ?? 0;
+    // Discovery API rejects deep paging: (page + 1) * size must stay <= 1000.
+    const hasNext =
+      page + 1 < totalPages && (page + 2) * size <= TM_MAX_DEPTH;
+    return {
+      events: this.groupByShow(events),
+      nextPage: hasNext ? page + 1 : null,
+    };
   }
 
   /**
@@ -218,6 +251,7 @@ export class TicketmasterAdapter implements EventProviderPort {
     try {
       const res = await fetch(url, { signal: controller.signal });
       if (res.status >= 500 || res.status === 429) {
+        this.logger.warn(`Ticketmaster unavailable: HTTP ${res.status}`);
         throw new ProviderUnavailableError('ticketmaster');
       }
       if (!res.ok) {
@@ -227,6 +261,9 @@ export class TicketmasterAdapter implements EventProviderPort {
       return (await res.json()) as unknown;
     } catch (err) {
       if (err instanceof ProviderUnavailableError) throw err;
+      this.logger.warn(
+        `Ticketmaster unavailable: ${controller.signal.aborted ? `timeout after ${this.timeoutMs}ms` : String(err)}`,
+      );
       throw new ProviderUnavailableError('ticketmaster');
     } finally {
       clearTimeout(timer);

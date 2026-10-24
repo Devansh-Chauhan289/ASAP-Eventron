@@ -2,6 +2,8 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   EVENT_PROVIDER_PORT,
   EventProviderPort,
+  EventSearchPage,
+  EventSearchQuery,
   NormalizedEvent,
 } from '@modules/provider-integration/domain/event-provider.port';
 
@@ -18,13 +20,7 @@ export class DiscoveryService {
     private readonly provider: EventProviderPort,
   ) {}
 
-  search(query: {
-    q?: string;
-    city?: string;
-    from?: string;
-    to?: string;
-    limit: number;
-  }): Promise<NormalizedEvent[]> {
+  search(query: EventSearchQuery): Promise<EventSearchPage> {
     return this.provider.search(query);
   }
 

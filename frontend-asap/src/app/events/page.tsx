@@ -8,37 +8,62 @@ import { FilterChips } from "@/components/FilterChips";
 import { Reveal } from "@/components/Reveal";
 import { events as mockEvents } from "@/lib/data";
 import { api } from "@/lib/api";
-import { mapApiEvent, type ApiEvent } from "@/lib/map";
+import { mapApiEvent, mergeEvents, type ApiEvent } from "@/lib/map";
 import type { EventItem } from "@/lib/types";
 
 const CATEGORIES = ["All", "Concerts", "Sports", "Arts", "Festivals"];
-const SORTS = ["Newest First", "Price: Low to High", "Price: High to Low", "Top Rated"];
-const PAGE_SIZE = 6;
+// UI category -> backend category (Ticketmaster segment).
+const CATEGORY_PARAM: Record<string, string> = {
+  Concerts: "music",
+  Sports: "sports",
+  Arts: "arts",
+  Festivals: "misc",
+};
+// Relevance is the backend's order; price sorts reorder what's loaded so far. (The backend
+// also supports sort=date, but Ticketmaster's date order is dominated by parking passes and
+// virtual add-ons, so it isn't offered here.)
+const SORTS = ["Relevance", "Price: Low to High", "Price: High to Low"];
+const PAGE_SIZE = 24;
 
 export default function EventsPage() {
   const [selected, setSelected] = useState<string[]>(["All"]);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState(SORTS[0]);
-  const [visible, setVisible] = useState(PAGE_SIZE);
 
   const [results, setResults] = useState<EventItem[]>([]);
+  const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreFailed, setLoadMoreFailed] = useState(false);
   const [usingFallback, setUsingFallback] = useState(false);
   const reqId = useRef(0);
+  const sentinel = useRef<HTMLDivElement>(null);
 
-  // Fetch real Ticketmaster events from the backend (debounced on the search query).
+  const category = selected.includes("All")
+    ? undefined
+    : selected.map((c) => CATEGORY_PARAM[c]).join(",");
+
+  const fetchPage = (pageCursor?: string) =>
+    api.searchEvents({
+      q: query.trim() || undefined,
+      category,
+      limit: PAGE_SIZE,
+      cursor: pageCursor,
+    });
+
+  // First page: re-runs (debounced) whenever the search, category or server sort changes.
   useEffect(() => {
     const id = ++reqId.current;
     setLoading(true);
+    setResults([]);
+    setCursor(null);
+    setLoadMoreFailed(false);
     const t = setTimeout(async () => {
       try {
-        const res = await api.searchEvents({
-          q: query.trim() || undefined,
-          limit: 24,
-        });
+        const res = await fetchPage();
         if (id !== reqId.current) return; // a newer query superseded this one
-        const mapped = (res.data as ApiEvent[]).map(mapApiEvent);
-        setResults(mapped);
+        setResults((res.data as ApiEvent[]).map(mapApiEvent));
+        setCursor(res.pageInfo.hasMore ? res.pageInfo.nextCursor : null);
         setUsingFallback(false);
       } catch {
         if (id !== reqId.current) return;
@@ -50,31 +75,53 @@ export default function EventsPage() {
       }
     }, 350);
     return () => clearTimeout(t);
-  }, [query]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, category]);
+
+  const loadMore = async () => {
+    if (!cursor || loading || loadingMore) return;
+    const id = reqId.current;
+    setLoadingMore(true);
+    setLoadMoreFailed(false);
+    try {
+      const res = await fetchPage(cursor);
+      if (id !== reqId.current) return;
+      setResults((prev) => mergeEvents(prev, (res.data as ApiEvent[]).map(mapApiEvent)));
+      setCursor(res.pageInfo.hasMore ? res.pageInfo.nextCursor : null);
+    } catch {
+      if (id === reqId.current) setLoadMoreFailed(true);
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
+  // Infinite scroll: fetch the next page as the bottom of the list nears the viewport.
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el || !cursor || loadMoreFailed) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting) loadMore();
+      },
+      { rootMargin: "600px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cursor, loading, loadingMore, loadMoreFailed, results.length]);
 
   const filtered = useMemo(() => {
     let list = results.filter(
       (e) => selected.includes("All") || selected.includes(e.category),
     );
     const priceOf = (p: EventItem["price"]) => p?.amount ?? 0;
-    switch (sort) {
-      case "Price: Low to High":
-        list = [...list].sort((a, b) => priceOf(a.price) - priceOf(b.price));
-        break;
-      case "Price: High to Low":
-        list = [...list].sort((a, b) => priceOf(b.price) - priceOf(a.price));
-        break;
-      case "Top Rated":
-        list = [...list].sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
-        break;
-      default:
-        list = [...list].sort((a, b) => b.isoDate.localeCompare(a.isoDate));
+    if (sort === "Price: Low to High") {
+      list = [...list].sort((a, b) => priceOf(a.price) - priceOf(b.price));
+    } else if (sort === "Price: High to Low") {
+      list = [...list].sort((a, b) => priceOf(b.price) - priceOf(a.price));
     }
     return list;
   }, [results, selected, sort]);
-
-  const shown = filtered.slice(0, visible);
-  const hasMore = visible < filtered.length;
 
   return (
     <AppShell>
@@ -92,7 +139,6 @@ export default function EventsPage() {
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
-                setVisible(PAGE_SIZE);
               }}
               placeholder="Search live events (powered by Ticketmaster)…"
               className="w-full bg-transparent text-sm outline-none placeholder:text-ink-secondary"
@@ -125,7 +171,6 @@ export default function EventsPage() {
                               ? selected.filter((c) => c !== cat)
                               : [...selected.filter((c) => c !== "All"), cat],
                         );
-                        setVisible(PAGE_SIZE);
                       }}
                       className={`rounded-md px-3 py-2 text-left text-sm transition-colors ${
                         active
@@ -148,7 +193,6 @@ export default function EventsPage() {
                 value={selected}
                 onChange={(v) => {
                   setSelected(v as string[]);
-                  setVisible(PAGE_SIZE);
                 }}
                 multiSelect
               />
@@ -159,7 +203,7 @@ export default function EventsPage() {
                 <span className="font-semibold text-ink-primary">
                   {filtered.length}
                 </span>{" "}
-                events found
+                {cursor ? "events loaded" : "events found"}
                 {usingFallback && (
                   <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
                     sample data (backend unreachable)
@@ -181,34 +225,45 @@ export default function EventsPage() {
             </div>
 
             <div className="mt-4 grid gap-4 md:grid-cols-2">
-              {shown.map((e, i) => (
-                <Reveal key={e.id} delay={(i % PAGE_SIZE) * 0.05}>
+              {filtered.map((e, i) => (
+                <Reveal key={e.id} delay={(i % 6) * 0.05}>
                   <EventCard event={e} variant="list" />
                 </Reveal>
               ))}
             </div>
 
-            {loading && shown.length === 0 && (
+            {loading && filtered.length === 0 && (
               <div className="mt-12 flex justify-center text-ink-secondary">
                 <Loader2 className="h-6 w-6 animate-spin text-primary" />
               </div>
             )}
 
-            {!loading && shown.length === 0 && (
+            {!loading && filtered.length === 0 && (
               <div className="mt-12 text-center text-ink-secondary">
                 No events match your search.
               </div>
             )}
 
-            {hasMore && (
+            <div ref={sentinel} />
+            {loadingMore && (
+              <div className="mt-8 flex justify-center">
+                <Loader2 className="h-6 w-6 animate-spin text-primary" />
+              </div>
+            )}
+            {loadMoreFailed && (
               <div className="mt-8 flex justify-center">
                 <button
-                  onClick={() => setVisible((v) => v + PAGE_SIZE)}
+                  onClick={loadMore}
                   className="rounded-md border border-primary bg-white px-6 py-2.5 text-sm font-semibold text-primary transition-colors hover:bg-primary-50"
                 >
-                  Load More Events
+                  Couldn&apos;t load more — retry
                 </button>
               </div>
+            )}
+            {!loading && !cursor && !usingFallback && filtered.length > 0 && (
+              <p className="mt-8 text-center text-sm text-ink-secondary">
+                You&apos;ve reached the end.
+              </p>
             )}
           </div>
         </div>

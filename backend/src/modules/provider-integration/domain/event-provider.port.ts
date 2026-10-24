@@ -41,12 +41,24 @@ export interface NormalizedEvent {
   dates: EventDate[];
 }
 
+export type EventCategory = 'music' | 'sports' | 'arts' | 'misc';
+export type EventSort = 'relevance' | 'date';
+
 export interface EventSearchQuery {
   q?: string;
   city?: string;
   from?: string;
   to?: string;
+  categories?: EventCategory[];
+  sort?: EventSort;
   limit: number;
+  page?: number; // 0-based provider page
+}
+
+export interface EventSearchPage {
+  events: NormalizedEvent[];
+  // Next provider page to request, or null when exhausted (or at the provider's depth cap).
+  nextPage: number | null;
 }
 
 export interface ReserveEventInput {
@@ -66,7 +78,7 @@ export interface ReserveEventResult {
 }
 
 export interface EventProviderPort {
-  search(query: EventSearchQuery): Promise<NormalizedEvent[]>;
+  search(query: EventSearchQuery): Promise<EventSearchPage>;
   getEvent(externalId: string): Promise<NormalizedEvent | null>;
   reserve(input: ReserveEventInput): Promise<ReserveEventResult>;
   confirm(input: {

@@ -134,3 +134,25 @@ export function mapApiEvent(raw: ApiEvent): EventItem {
     dates,
   };
 }
+
+// A residency can straddle two search pages, so the same show may arrive twice.
+// Fold later pages into the existing card (by title + venue) instead of duplicating it.
+export function mergeEvents(existing: EventItem[], incoming: EventItem[]): EventItem[] {
+  const key = (e: EventItem) => `${e.title}::${e.venue}`;
+  const out = [...existing];
+  const index = new Map(out.map((e, i) => [key(e), i]));
+  for (const e of incoming) {
+    const at = index.get(key(e));
+    if (at === undefined) {
+      index.set(key(e), out.length);
+      out.push(e);
+      continue;
+    }
+    const prev = out[at];
+    const seen = new Set((prev.dates ?? []).map((d) => d.externalId));
+    const dates = [...(prev.dates ?? []), ...(e.dates ?? []).filter((d) => !seen.has(d.externalId))]
+      .sort((a, b) => (a.startsAt ?? "").localeCompare(b.startsAt ?? ""));
+    out[at] = { ...prev, dates };
+  }
+  return out;
+}
