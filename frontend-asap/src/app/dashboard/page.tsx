@@ -6,6 +6,8 @@ import { Calendar, Plane, Hotel, Ticket, Loader2, ArrowRight } from "lucide-reac
 import { AppShell } from "@/components/AppShell";
 import { EventCard } from "@/components/EventCard";
 import { Reveal } from "@/components/Reveal";
+import { LocationPicker } from "@/components/LocationPicker";
+import { eventsHref, placeLabel, placeQuery, useEventPlace } from "@/lib/eventLocation";
 import { apiFetch, api } from "@/lib/api";
 import { mapApiEvent, type ApiEvent } from "@/lib/map";
 import { formatMoney } from "@/lib/money";
@@ -35,16 +37,14 @@ export default function DashboardPage() {
   const [trips, setTrips] = useState<BackendTrip[]>([]);
   const [events, setEvents] = useState<EventItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [eventsLoading, setEventsLoading] = useState(true);
+  const { place, setPlace } = useEventPlace();
 
   useEffect(() => {
     (async () => {
       try {
-        const [t, e] = await Promise.all([
-          apiFetch<{ data: BackendTrip[] }>("/trips", { query: { limit: 20 } }),
-          api.searchEvents({ limit: 8 }),
-        ]);
+        const t = await apiFetch<{ data: BackendTrip[] }>("/trips", { query: { limit: 20 } });
         setTrips(t.data);
-        setEvents((e.data as ApiEvent[]).map(mapApiEvent));
       } catch {
         /* leave empty */
       } finally {
@@ -52,6 +52,20 @@ export default function DashboardPage() {
       }
     })();
   }, []);
+
+  // Events in the user's chosen country/city (re-fetched when they change it).
+  useEffect(() => {
+    let stale = false;
+    setEventsLoading(true);
+    api
+      .searchEvents({ limit: 8, ...placeQuery(place) })
+      .then((e) => !stale && setEvents((e.data as ApiEvent[]).map(mapApiEvent)))
+      .catch(() => !stale && setEvents([]))
+      .finally(() => !stale && setEventsLoading(false));
+    return () => {
+      stale = true;
+    };
+  }, [place]);
 
   const confirmed = trips.filter((t) => t.status === "CONFIRMED").length;
   const totalSpent = trips.reduce(
@@ -123,7 +137,7 @@ export default function DashboardPage() {
                 No bookings yet — find an event to get started.
               </p>
               <Link
-                href="/events"
+                href={eventsHref(place)}
                 className="mt-4 inline-block rounded-md bg-primary px-6 py-2.5 text-sm font-semibold text-white"
               >
                 Browse events
@@ -180,19 +194,40 @@ export default function DashboardPage() {
           </div>
         </section>
 
-        {/* Discover real events */}
-        {events.length > 0 && (
-          <section className="mt-8">
-            <h2 className="mb-4 text-xl font-bold text-ink-primary">
-              Discover more events
-            </h2>
+        {/* Discover real events in the chosen country/city */}
+        <section className="mt-8">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <h2 className="text-xl font-bold text-ink-primary">
+                {place ? `Events in ${placeLabel(place)}` : "Discover more events"}
+              </h2>
+              <LocationPicker place={place} onChange={setPlace} />
+            </div>
+            <Link
+              href={eventsHref(place)}
+              className="flex items-center gap-1 text-sm font-semibold text-primary"
+            >
+              See all <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+          {eventsLoading ? (
+            <div className="flex justify-center py-8">
+              <Loader2 className="h-6 w-6 animate-spin text-primary" />
+            </div>
+          ) : events.length > 0 ? (
             <div className="no-scrollbar flex gap-4 overflow-x-auto pb-4">
               {events.map((e) => (
                 <EventCard key={e.id} event={e} variant="compact" />
               ))}
             </div>
-          </section>
-        )}
+          ) : (
+            <p className="rounded-lg bg-white p-6 text-center text-sm text-ink-secondary card-shadow">
+              {place
+                ? `No upcoming events found in ${placeLabel(place)}. Try another city or "Anywhere".`
+                : "No events to show right now."}
+            </p>
+          )}
+        </section>
       </div>
     </AppShell>
   );

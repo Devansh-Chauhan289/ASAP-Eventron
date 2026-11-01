@@ -1,5 +1,11 @@
 import { v4 as uuidv4 } from "uuid";
-import type { ApiError, Paginated, TripResource } from "./types";
+import type {
+  ApiError,
+  Paginated,
+  StaySearchBody,
+  StaySearchResponse,
+  TripResource,
+} from "./types";
 import {
   AuthUser,
   Tokens,
@@ -237,6 +243,24 @@ export const auth = {
     });
   },
 
+  /** Always resolves (202) whether or not the email has an account. */
+  forgotPassword(email: string): Promise<{ sent: boolean }> {
+    return apiFetch<{ sent: boolean }>("/auth/forgot-password", {
+      method: "POST",
+      body: { email },
+      _noAuth: true,
+    });
+  },
+
+  resetPassword(token: string, password: string): Promise<{ reset: boolean }> {
+    return apiFetch<{ reset: boolean }>("/auth/reset-password", {
+      method: "POST",
+      body: { token, password },
+      _noAuth: true,
+      maxRetries: 0,
+    });
+  },
+
   resendVerification(): Promise<{ sent: boolean }> {
     return apiFetch<{ sent: boolean }>("/auth/resend-verification", {
       method: "POST",
@@ -270,6 +294,8 @@ export const api = {
   searchEvents(params: {
     q?: string;
     city?: string;
+    /** ISO-2 country code, e.g. "US". */
+    country?: string;
     from?: string;
     to?: string;
     limit?: number;
@@ -277,6 +303,10 @@ export const api = {
     /** Comma-separated: music, sports, arts, misc. */
     category?: string;
     sort?: "relevance" | "date";
+    /** "Near me": only events within `radius` km of lat/lng. */
+    lat?: number;
+    lng?: number;
+    radius?: number;
   }) {
     return apiFetch<Paginated<unknown>>("/events/search", { query: params });
   },
@@ -287,6 +317,28 @@ export const api = {
 
   recommendTrip(eventId: string) {
     return apiFetch<unknown>("/recommendations/trip", { query: { eventId } });
+  },
+
+  /** Hotel search (LiteAPI): countryCode + cityName wins over latitude/longitude. */
+  searchStays(body: StaySearchBody, signal?: AbortSignal) {
+    return apiFetch<StaySearchResponse>("/stays/search", {
+      method: "POST",
+      body,
+      signal,
+      maxRetries: 0,
+    });
+  },
+
+  listStayCountries() {
+    return apiFetch<{ data: Array<{ code: string; name: string }> }>(
+      "/stays/countries",
+    );
+  },
+
+  listStayCities(countryCode: string) {
+    return apiFetch<{ data: string[] }>("/stays/cities", {
+      query: { countryCode },
+    });
   },
 
   listTrips(cursor?: string) {

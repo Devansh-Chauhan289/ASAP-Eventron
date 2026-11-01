@@ -83,6 +83,12 @@ export class AppConfig {
       baseUrl: this.req('TICKETMASTER_BASE_URL'),
     };
   }
+  get liteapi() {
+    return {
+      apiKey: this.req('LITEAPI_API_KEY'),
+      baseUrl: this.req('LITEAPI_BASE_URL'),
+    };
+  }
   get sendgrid() {
     return {
       apiKey: this.req('SENDGRID_API_KEY'),

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { eventsHref, useEventPlace } from "@/lib/eventLocation";
 
 const LINKS = [
   { href: "/home", label: "Home" },
@@ -13,6 +14,7 @@ const LINKS = [
 
 export function Navbar() {
   const pathname = usePathname();
+  const { place } = useEventPlace();
 
   return (
     <header className="sticky top-0 z-40 hidden border-b border-gray-100 bg-white/80 backdrop-blur md:block">
@@ -32,7 +34,7 @@ export function Navbar() {
             return (
               <Link
                 key={link.href}
-                href={link.href}
+                href={link.href === "/events" ? eventsHref(place) : link.href}
                 className={cn(
                   "rounded-md px-4 py-2 text-sm font-medium transition-colors",
                   active

@@ -70,6 +70,8 @@ export interface EventItem {
   time?: string;
   venue: string;
   city: string;
+  // Venue coordinates (Ticketmaster); null when the provider omits them.
+  venueGeo?: { lat: number; lng: number } | null;
   image: string;
   price: Money | null; // null => free
   rating?: number;
@@ -117,6 +119,55 @@ export interface Hotel {
   distance: string; // e.g. "0.4 mi from venue"
   pricePerNight: Money;
   amenities: string[];
+}
+
+// ── Stays (LiteAPI hotel search via backend /stays) ───────────
+export interface HotelOffer {
+  hotelId: string;
+  name: string;
+  photo: string | null;
+  address: string | null;
+  city: string | null;
+  countryCode: string | null;
+  lat: number | null;
+  lng: number | null;
+  stars: number | null;
+  rating: number | null;
+  reviewCount: number | null;
+  distanceMeters: number | null;
+  nights: number;
+  cheapest: {
+    offerId: string | null;
+    roomName: string | null;
+    boardName: string | null;
+    refundable: boolean;
+    total: Money;
+    perNight: Money;
+  } | null;
+}
+
+export interface StaySearchBody {
+  latitude?: number;
+  longitude?: number;
+  radius?: number;
+  countryCode?: string;
+  cityName?: string;
+  hotelName?: string;
+  checkin: string;
+  checkout: string;
+  adults?: number;
+  currency?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export interface StaySearchResponse {
+  mode: "geo" | "place";
+  checkin: string;
+  checkout: string;
+  nights: number;
+  data: HotelOffer[];
+  sandbox: boolean;
 }
 
 export type TimelineKind = "transport" | "event" | "stay" | "food";

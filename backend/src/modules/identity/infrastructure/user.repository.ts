@@ -92,6 +92,41 @@ export class UserRepository {
     });
   }
 
+  findLatestEmailToken(userId: string, type: 'VERIFY' | 'PASSWORD_RESET') {
+    return this.prisma.emailToken.findFirst({
+      where: { userId, type },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  /**
+   * Password reset: set the new hash (creating a credential for Google-only users), burn the
+   * token, revoke every session so stolen refresh tokens die, and mark the email verified —
+   * the user just proved they control the inbox.
+   */
+  resetPassword(input: { userId: string; passwordHash: string }) {
+    const now = new Date();
+    return this.prisma.$transaction([
+      this.prisma.credential.upsert({
+        where: { userId: input.userId },
+        create: { userId: input.userId, passwordHash: input.passwordHash },
+        update: { passwordHash: input.passwordHash },
+      }),
+      this.prisma.emailToken.updateMany({
+        where: { userId: input.userId, type: 'PASSWORD_RESET', usedAt: null },
+        data: { usedAt: now },
+      }),
+      this.prisma.session.updateMany({
+        where: { userId: input.userId, revokedAt: null },
+        data: { revokedAt: now },
+      }),
+      this.prisma.user.update({
+        where: { id: input.userId },
+        data: { emailVerified: true },
+      }),
+    ]);
+  }
+
   updateProfile(id: string, data: { displayName?: string; phone?: string }) {
     return this.prisma.user.update({ where: { id }, data });
   }

@@ -54,6 +54,7 @@ function LoginForm() {
           placeholder="Email"
           value={email}
           onChange={setEmail}
+          autoComplete="email"
         />
         <Field
           icon={<Lock className="h-4 w-4" />}
@@ -61,7 +62,16 @@ function LoginForm() {
           placeholder="Password"
           value={password}
           onChange={setPassword}
+          autoComplete="current-password"
         />
+        <div className="flex justify-end">
+          <Link
+            href={`/forgot-password${email ? `?email=${encodeURIComponent(email)}` : ""}`}
+            className="text-xs font-semibold text-primary hover:underline"
+          >
+            Forgot password?
+          </Link>
+        </div>
 
         <button
           type="submit"

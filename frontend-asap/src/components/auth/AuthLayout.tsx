@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { CalendarCheck, Plane, ShieldCheck, Sparkles } from "lucide-react";
+import { useState } from "react";
+import { CalendarCheck, Eye, EyeOff, Plane, ShieldCheck, Sparkles } from "lucide-react";
 
 const FEATURES = [
   { Icon: CalendarCheck, title: "Discover & book events", sub: "Live inventory from Ticketmaster" },
@@ -105,31 +106,48 @@ export function AuthLayout({
   );
 }
 
-/** Icon-prefixed input used across the auth forms. */
+/** Icon-prefixed input used across the auth forms. Password fields get a show/hide toggle. */
 export function Field({
   icon,
   type,
   placeholder,
   value,
   onChange,
+  autoComplete,
 }: {
   icon: React.ReactNode;
   type: string;
   placeholder: string;
   value: string;
   onChange: (v: string) => void;
+  autoComplete?: string;
 }) {
+  const [visible, setVisible] = useState(false);
+  const isPassword = type === "password";
+
   return (
     <div className="flex items-center gap-2.5 rounded-lg border border-gray-200 bg-white px-3.5 py-3 transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15">
       <span className="text-ink-secondary">{icon}</span>
       <input
-        type={type}
+        type={isPassword && visible ? "text" : type}
         required
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
+        autoComplete={autoComplete}
         className="w-full bg-transparent text-sm outline-none placeholder:text-ink-secondary"
       />
+      {isPassword && (
+        <button
+          type="button"
+          onClick={() => setVisible((v) => !v)}
+          aria-label={visible ? "Hide password" : "Show password"}
+          aria-pressed={visible}
+          className="shrink-0 text-ink-secondary transition-colors hover:text-primary"
+        >
+          {visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+        </button>
+      )}
     </div>
   );
 }

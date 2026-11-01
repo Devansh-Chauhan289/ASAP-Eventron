@@ -6,6 +6,9 @@ import { AppShell } from "@/components/AppShell";
 import { EventCard } from "@/components/EventCard";
 import { FilterChips } from "@/components/FilterChips";
 import { Reveal } from "@/components/Reveal";
+import { NearMeBar, NearMeButton, useNearMe } from "@/components/NearMe";
+import { LocationPicker } from "@/components/LocationPicker";
+import { placeLabel, placeQuery, useEventPlace } from "@/lib/eventLocation";
 import { events as mockEvents } from "@/lib/data";
 import { api } from "@/lib/api";
 import { mapApiEvent, mergeEvents, type ApiEvent } from "@/lib/map";
@@ -29,6 +32,10 @@ export default function EventsPage() {
   const [selected, setSelected] = useState<string[]>(["All"]);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState(SORTS[0]);
+  const nearMe = useNearMe();
+  const { near, radiusKm } = nearMe;
+  const { place, setPlace } = useEventPlace();
+  const [urlRead, setUrlRead] = useState(false);
 
   const [results, setResults] = useState<EventItem[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -49,10 +56,34 @@ export default function EventsPage() {
       category,
       limit: PAGE_SIZE,
       cursor: pageCursor,
+      lat: near?.lat,
+      lng: near?.lng,
+      radius: near ? radiusKm : undefined,
+      // Device location wins while it's on; otherwise use the chosen country/city.
+      ...(near ? {} : placeQuery(place)),
     });
+
+  // Links from the dashboard/home carry ?country=&city=; they win over the saved choice.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const country = params.get("country")?.trim().toUpperCase();
+    if (country && /^[A-Z]{2}$/.test(country)) {
+      const city = params.get("city")?.trim();
+      setPlace(city ? { countryCode: country, city } : { countryCode: country });
+    }
+    setUrlRead(true);
+  }, [setPlace]);
+
+  // Keep the address bar shareable: mirror the active country/city into the query string.
+  useEffect(() => {
+    if (!urlRead) return;
+    const qs = new URLSearchParams(placeQuery(place)).toString();
+    window.history.replaceState(null, "", qs ? `/events?${qs}` : "/events");
+  }, [place, urlRead]);
 
   // First page: re-runs (debounced) whenever the search, category or server sort changes.
   useEffect(() => {
+    if (!urlRead) return; // wait until a ?country= link has been applied
     const id = ++reqId.current;
     setLoading(true);
     setResults([]);
@@ -76,7 +107,7 @@ export default function EventsPage() {
     }, 350);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, category]);
+  }, [query, category, near, radiusKm, place, urlRead]);
 
   const loadMore = async () => {
     if (!cursor || loading || loadingMore) return;
@@ -128,7 +159,7 @@ export default function EventsPage() {
       <div className="mx-auto max-w-7xl px-4 pt-6 md:px-6">
         <Reveal>
           <h1 className="text-2xl font-extrabold text-ink-primary md:text-3xl">
-            All Events
+            {near ? "Events near you" : place ? `Events in ${placeLabel(place)}` : "All Events"}
           </h1>
         </Reveal>
 
@@ -144,6 +175,18 @@ export default function EventsPage() {
               className="w-full bg-transparent text-sm outline-none placeholder:text-ink-secondary"
             />
             {loading && <Loader2 className="h-4 w-4 animate-spin text-primary" />}
+            <NearMeButton state={nearMe} />
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <LocationPicker
+              place={place}
+              overridden={!!near}
+              onChange={(p) => {
+                setPlace(p);
+                if (p) nearMe.clear();
+              }}
+            />
+            <NearMeBar state={nearMe} />
           </div>
         </Reveal>
 
@@ -240,7 +283,9 @@ export default function EventsPage() {
 
             {!loading && filtered.length === 0 && (
               <div className="mt-12 text-center text-ink-secondary">
-                No events match your search.
+                {place && !near
+                  ? `No events match your search in ${placeLabel(place)}.`
+                  : "No events match your search."}
               </div>
             )}
 

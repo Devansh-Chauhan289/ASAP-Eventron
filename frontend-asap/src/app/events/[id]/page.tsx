@@ -14,7 +14,6 @@ import {
   Calendar,
   Clock,
   Users,
-  MapPin,
   ChevronDown,
   Tag,
   Loader2,
@@ -22,6 +21,7 @@ import {
 import { AppShell } from "@/components/AppShell";
 import { SmartTag } from "@/components/SmartTag";
 import { TicketSelector } from "@/components/TicketSelector";
+import { HotelSearchPanel } from "@/components/stays/HotelSearchPanel";
 import { getEvent } from "@/lib/data";
 import { formatMoney } from "@/lib/money";
 import { api } from "@/lib/api";
@@ -29,6 +29,15 @@ import { mapApiEvent, type ApiEvent } from "@/lib/map";
 import type { Money, EventItem } from "@/lib/types";
 
 const SERVICE_FEE_RATE = 0.02; // illustrative
+
+/** Calendar date (viewer's timezone) of an ISO instant, for the hotel check-in default. */
+function localYmd(iso: string | null): string | undefined {
+  if (!iso) return undefined;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return undefined;
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
 
 export default function EventDetailPage({
   params,
@@ -216,17 +225,14 @@ export default function EventDetailPage({
           ))}
         </div>
 
-        {/* Map placeholder */}
-        <div className="mt-6 overflow-hidden rounded-lg card-shadow">
-          <div className="relative flex h-44 items-center justify-center bg-gradient-to-br from-primary-50 to-primary-100">
-            <div className="absolute inset-0 opacity-40 [background-image:linear-gradient(#c7cdf0_1px,transparent_1px),linear-gradient(90deg,#c7cdf0_1px,transparent_1px)] [background-size:24px_24px]" />
-            <div className="relative flex flex-col items-center text-primary">
-              <MapPin className="h-8 w-8" />
-              <p className="mt-1 font-semibold">{event.venue}</p>
-              <p className="text-sm text-ink-secondary">{event.city}</p>
-            </div>
-          </div>
-        </div>
+        {/* Hotels near the venue (LiteAPI) */}
+        <HotelSearchPanel
+          className="mt-6"
+          heading="Stay near the venue"
+          venueGeo={event.venueGeo}
+          venueLabel={event.venue}
+          defaultCheckin={localYmd(selectedDate?.startsAt ?? null)}
+        />
 
         {/* About */}
         <section className="mt-8">

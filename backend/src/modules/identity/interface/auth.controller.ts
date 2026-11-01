@@ -9,10 +9,12 @@ import { ApiTags } from '@nestjs/swagger';
 import { Request } from 'express';
 import { AuthService } from '../application/auth.service';
 import {
+  ForgotPasswordDto,
   GoogleSignInDto,
   LoginDto,
   RefreshDto,
   RegisterDto,
+  ResetPasswordDto,
   VerifyEmailDto,
 } from './dto/auth.dto';
 import { Public } from '@shared/common/decorators/public.decorator';
@@ -67,6 +69,22 @@ export class AuthController {
   async resendVerification(@CurrentUser() user: AuthUser) {
     await this.auth.resendVerification(user.userId);
     return { sent: true };
+  }
+
+  /** Always 202 — never reveals whether the email has an account. */
+  @Public()
+  @Post('forgot-password')
+  @HttpCode(202)
+  async forgotPassword(@Body() dto: ForgotPasswordDto) {
+    await this.auth.forgotPassword(dto.email);
+    return { sent: true };
+  }
+
+  @Public()
+  @Post('reset-password')
+  @HttpCode(200)
+  resetPassword(@Body() dto: ResetPasswordDto) {
+    return this.auth.resetPassword(dto.token, dto.password);
   }
 
   @Public()

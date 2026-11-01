@@ -7,6 +7,7 @@ import { PaymentsModule } from './modules/payments/payments.module';
 import { EventBookingModule } from './modules/event-booking/event-booking.module';
 import { TripModule } from './modules/trip/trip.module';
 import { DiscoveryModule } from './modules/discovery/discovery.module';
+import { AccommodationModule } from './modules/accommodation/accommodation.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { JwtAuthGuard } from './shared/common/guards/jwt-auth.guard';
 import { RolesGuard } from './shared/common/guards/roles.guard';
@@ -27,6 +28,7 @@ import { CorrelationMiddleware } from './shared/common/middleware/correlation.mi
     EventBookingModule,
     TripModule,
     DiscoveryModule,
+    AccommodationModule,
     NotificationsModule,
   ],
   providers: [

@@ -31,6 +31,10 @@ const TEMPLATES: Record<string, (d: Record<string, unknown>) => { subject: strin
     subject: 'Verify your ASAP email address',
     text: `Hi ${String(d.displayName ?? 'there')},\n\nWelcome to ASAP! Please confirm your email address by opening this link:\n\n${String(d.verifyUrl ?? '')}\n\nThis link expires in 24 hours. If you didn't sign up, you can ignore this email.`,
   }),
+  password_reset: (d) => ({
+    subject: 'Reset your ASAP password',
+    text: `Hi ${String(d.displayName ?? 'there')},\n\nWe received a request to reset your password. Open this link to choose a new one:\n\n${String(d.resetUrl ?? '')}\n\nThis link expires in 1 hour and can only be used once. If you didn't ask for this, you can ignore this email — your password won't change.`,
+  }),
 };
 
 /**

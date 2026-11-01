@@ -117,6 +117,10 @@ export function mapApiEvent(raw: ApiEvent): EventItem {
     time,
     venue: raw.venue.name,
     city: raw.venue.city ?? "",
+    venueGeo:
+      raw.venue.lat != null && raw.venue.lng != null
+        ? { lat: raw.venue.lat, lng: raw.venue.lng }
+        : null,
     image: raw.imageUrl ?? FALLBACK_IMAGE,
     price,
     rating: Number(pseudoRating(raw.externalId).toFixed(1)),

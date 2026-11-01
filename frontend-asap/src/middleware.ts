@@ -4,7 +4,7 @@ import { NextResponse, type NextRequest } from "next/server";
 const PROTECTED = ["/home", "/dashboard", "/checkout", "/trips", "/profile"];
 
 // Explicitly public route prefixes.
-const PUBLIC = ["/", "/events", "/auth", "/login", "/register", "/verify-email"];
+const PUBLIC = ["/", "/events", "/stays", "/auth", "/login", "/register", "/verify-email", "/forgot-password", "/reset-password"];
 
 const ACCESS_COOKIE = "asap_access";
 const REFRESH_COOKIE = "asap_refresh";

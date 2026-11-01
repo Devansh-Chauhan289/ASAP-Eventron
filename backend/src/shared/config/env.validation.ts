@@ -46,6 +46,10 @@ export const envSchema = z.object({
     .string()
     .default('https://app.ticketmaster.com/discovery/v2'),
 
+  // LiteAPI hotel search (sandbox keys are free). Empty disables /stays endpoints (503).
+  LITEAPI_API_KEY: z.string().optional().default(''),
+  LITEAPI_BASE_URL: z.string().default('https://api.liteapi.travel/v3.0'),
+
   SENDGRID_API_KEY: z.string().default(''),
   SENDGRID_FROM_EMAIL: z.string().default('no-reply@asap.app'),
 

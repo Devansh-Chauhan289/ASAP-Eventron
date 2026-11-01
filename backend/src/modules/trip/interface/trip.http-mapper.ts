@@ -18,6 +18,8 @@ export function toTripResponse(trip: TripWithLegs) {
           }
         : null,
       arriveBy: trip.arriveBy?.toISOString() ?? null,
+      startsAt: trip.startsAt?.toISOString() ?? null,
+      endsAt: trip.endsAt?.toISOString() ?? null,
     },
     legs: trip.legs.map((l) => ({
       id: l.id,

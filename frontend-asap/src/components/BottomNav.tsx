@@ -11,6 +11,7 @@ import {
   User,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { eventsHref, useEventPlace } from "@/lib/eventLocation";
 
 const TABS = [
   { href: "/home", label: "Home", Icon: Home },
@@ -22,6 +23,7 @@ const TABS = [
 
 export function BottomNav() {
   const pathname = usePathname();
+  const { place } = useEventPlace();
 
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-100 bg-white/95 backdrop-blur md:hidden">
@@ -49,7 +51,7 @@ export function BottomNav() {
           return (
             <Link
               key={tab.href}
-              href={tab.href}
+              href={tab.href === "/events" ? eventsHref(place) : tab.href}
               className="relative flex flex-1 flex-col items-center gap-0.5 py-1.5"
             >
               <motion.div whileTap={{ scale: 0.85 }}>

@@ -23,6 +23,9 @@ export interface TokenPair {
   expiresIn: number;
 }
 
+const RESET_TTL_MS = 60 * 60 * 1000; // 1h
+const RESET_COOLDOWN_MS = 60 * 1000;
+
 interface RefreshClaims {
   sub: string;
   sid: string; // session id
@@ -162,6 +165,73 @@ export class AuthService {
     if (!user) throw new NotFoundError('User', userId);
     if (user.emailVerified) return;
     await this.sendVerificationEmail(user.id, user.email, user.displayName);
+  }
+
+  // ── password reset ───────────────────────────────────────
+  /**
+   * Emails a single-use reset link (1h). Always resolves the same way whether or not the
+   * account exists, so the endpoint can't be used to enumerate emails. A short cooldown stops
+   * the endpoint being used to spam an inbox; issuing a new link invalidates older ones.
+   */
+  async forgotPassword(email: string): Promise<void> {
+    const user = await this.users.findByEmail(email.trim());
+    if (!user) return;
+
+    const latest = await this.users.findLatestEmailToken(user.id, 'PASSWORD_RESET');
+    if (latest && Date.now() - latest.createdAt.getTime() < RESET_COOLDOWN_MS) return;
+
+    const rawToken = randomBytes(32).toString('hex');
+    const tokenHash = this.hashToken(rawToken);
+    const expiresAt = new Date(Date.now() + RESET_TTL_MS);
+    const resetUrl = `${this.config.frontendUrl}/reset-password?token=${rawToken}`;
+
+    try {
+      await this.prisma.runTransaction(async (tx) => {
+        await tx.emailToken.updateMany({
+          where: { userId: user.id, type: 'PASSWORD_RESET', usedAt: null },
+          data: { usedAt: new Date() },
+        });
+        await tx.emailToken.create({
+          data: { userId: user.id, tokenHash, type: 'PASSWORD_RESET', expiresAt },
+        });
+        await this.outbox.append(tx, [
+          makeEvent({
+            eventType: EVENTS.NOTIFICATION_DISPATCH_REQUESTED,
+            aggregateType: 'User',
+            aggregateId: user.id,
+            userId: user.id,
+            payload: {
+              userId: user.id,
+              channel: 'EMAIL',
+              templateId: 'password_reset',
+              dedupeKey: `reset:${tokenHash.slice(0, 16)}`,
+              data: { displayName: user.displayName, resetUrl, email: user.email },
+            },
+          }),
+        ]);
+      });
+    } catch (e) {
+      // Same response either way; log so ops can see delivery problems.
+      this.logger.error(`Failed to queue password reset email for ${user.email}`, e as Error);
+    }
+  }
+
+  async resetPassword(rawToken: string, password: string): Promise<{ reset: boolean }> {
+    const token = await this.users.findEmailToken(this.hashToken(rawToken));
+    if (!token || token.type !== 'PASSWORD_RESET') {
+      throw new BusinessRuleError('This reset link is invalid');
+    }
+    if (token.usedAt) {
+      throw new BusinessRuleError(
+        'This reset link has already been used. Request a new one.',
+      );
+    }
+    if (token.expiresAt < new Date()) {
+      throw new BusinessRuleError('This reset link has expired. Request a new one.');
+    }
+    const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
+    await this.users.resetPassword({ userId: token.userId, passwordHash });
+    return { reset: true };
   }
 
   async login(input: {

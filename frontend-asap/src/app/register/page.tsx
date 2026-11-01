@@ -117,6 +117,7 @@ function RegisterForm() {
           placeholder="Password (min 8 characters)"
           value={password}
           onChange={setPassword}
+          autoComplete="new-password"
         />
 
         <button

@@ -62,6 +62,12 @@ export class TicketmasterAdapter implements EventProviderPort {
     );
     if (query.q) url.searchParams.set('keyword', query.q);
     if (query.city) url.searchParams.set('city', query.city);
+    if (query.countryCode) url.searchParams.set('countryCode', query.countryCode);
+    if (query.near) {
+      url.searchParams.set('geoPoint', geohash(query.near.lat, query.near.lng));
+      url.searchParams.set('radius', String(Math.round(query.near.radiusKm)));
+      url.searchParams.set('unit', 'km');
+    }
     if (query.from) url.searchParams.set('startDateTime', query.from);
     if (query.to) url.searchParams.set('endDateTime', query.to);
     if (query.categories?.length) {
@@ -350,6 +356,36 @@ export class TicketmasterAdapter implements EventProviderPort {
       ],
     };
   }
+}
+
+/** Geohash encoder (Ticketmaster's geoPoint param; `latlong` is deprecated). */
+const GEOHASH_BASE32 = '0123456789bcdefghjkmnpqrstuvwxyz';
+export function geohash(lat: number, lng: number, precision = 9): string {
+  const latR = [-90, 90];
+  const lngR = [-180, 180];
+  let hash = '';
+  let bits = 0;
+  let ch = 0;
+  let even = true;
+  while (hash.length < precision) {
+    const range = even ? lngR : latR;
+    const value = even ? lng : lat;
+    const mid = (range[0]! + range[1]!) / 2;
+    if (value >= mid) {
+      ch = (ch << 1) | 1;
+      range[0] = mid;
+    } else {
+      ch <<= 1;
+      range[1] = mid;
+    }
+    even = !even;
+    if (++bits === 5) {
+      hash += GEOHASH_BASE32[ch];
+      bits = 0;
+      ch = 0;
+    }
+  }
+  return hash;
 }
 
 // ── Minimal Ticketmaster Discovery response shapes (only what we read) ──

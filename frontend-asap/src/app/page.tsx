@@ -21,6 +21,7 @@ import { featuredEvents as mockFeatured } from "@/lib/data";
 import { api } from "@/lib/api";
 import { mapApiEvent, type ApiEvent } from "@/lib/map";
 import type { EventItem } from "@/lib/types";
+import { eventsHref, useEventPlace } from "@/lib/eventLocation";
 
 const FEATURES = [
   {
@@ -66,6 +67,7 @@ const TESTIMONIALS = [
 ];
 
 export default function LandingPage() {
+  const { place } = useEventPlace();
   // Live Ticketmaster events; null while loading, sample data if the backend is down.
   const [featured, setFeatured] = useState<EventItem[] | null>(null);
 
@@ -138,7 +140,7 @@ export default function LandingPage() {
             className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row"
           >
             <Link
-              href="/events"
+              href={eventsHref(place)}
               className="w-full rounded-md bg-primary px-8 py-3.5 text-base font-semibold text-white transition-colors hover:bg-primary-600 sm:w-auto"
             >
               Explore Events
@@ -196,7 +198,7 @@ export default function LandingPage() {
               </p>
             </div>
             <Link
-              href="/events"
+              href={eventsHref(place)}
               className="hidden text-sm font-semibold text-primary hover:underline sm:block"
             >
               View all →

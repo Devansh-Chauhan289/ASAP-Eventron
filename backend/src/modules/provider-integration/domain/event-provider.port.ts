@@ -47,10 +47,14 @@ export type EventSort = 'relevance' | 'date';
 export interface EventSearchQuery {
   q?: string;
   city?: string;
+  /** ISO 3166-1 alpha-2, e.g. "US", "GB". */
+  countryCode?: string;
   from?: string;
   to?: string;
   categories?: EventCategory[];
   sort?: EventSort;
+  /** Only events within radiusKm of this point (e.g. the user's device location). */
+  near?: { lat: number; lng: number; radiusKm: number };
   limit: number;
   page?: number; // 0-based provider page
 }
