@@ -22,6 +22,7 @@ import { AppShell } from "@/components/AppShell";
 import { SmartTag } from "@/components/SmartTag";
 import { TicketSelector } from "@/components/TicketSelector";
 import { HotelSearchPanel } from "@/components/stays/HotelSearchPanel";
+import { RideEstimatesPanel } from "@/components/rides/RideEstimatesPanel";
 import { getEvent } from "@/lib/data";
 import { formatMoney } from "@/lib/money";
 import { api } from "@/lib/api";
@@ -224,6 +225,13 @@ export default function EventDetailPage({
             </div>
           ))}
         </div>
+
+        {/* Rides to the venue (test fares until a live ride API is connected) */}
+        <RideEstimatesPanel
+          className="mt-6"
+          venueGeo={event.venueGeo}
+          venueLabel={event.venue}
+        />
 
         {/* Hotels near the venue (LiteAPI) */}
         <HotelSearchPanel

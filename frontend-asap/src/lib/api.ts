@@ -2,6 +2,8 @@ import { v4 as uuidv4 } from "uuid";
 import type {
   ApiError,
   Paginated,
+  RideEstimateBody,
+  RideEstimateResponse,
   StaySearchBody,
   StaySearchResponse,
   TripResource,
@@ -317,6 +319,16 @@ export const api = {
 
   recommendTrip(eventId: string) {
     return apiFetch<unknown>("/recommendations/trip", { query: { eventId } });
+  },
+
+  /** Ride estimates (Uber/Ola/Rapido-style) from a pickup point to the venue. */
+  estimateRides(body: RideEstimateBody, signal?: AbortSignal) {
+    return apiFetch<RideEstimateResponse>("/rides/estimates", {
+      method: "POST",
+      body,
+      signal,
+      maxRetries: 0,
+    });
   },
 
   /** Hotel search (LiteAPI): countryCode + cityName wins over latitude/longitude. */

@@ -20,6 +20,12 @@ const PROVIDER: ProviderName = 'TICKETMASTER';
 const RAW_PER_SHOW = 4;
 const TM_MAX_PAGE_SIZE = 200;
 const TM_MAX_DEPTH = 1000;
+// Discovery latency is erratic (median ~5s, tail 17–24s measured), so reads get a generous
+// per-attempt timeout plus one retry. Reads are idempotent GETs, safe to repeat (Section 12.3).
+const READ_TIMEOUT_MS = 15_000;
+const READ_ATTEMPTS = 2;
+const RETRY_MIN_MS = 300;
+const RETRY_MAX_MS = 800;
 const TM_SEGMENTS: Record<EventCategory, string> = {
   music: 'Music',
   sports: 'Sports',
@@ -38,7 +44,6 @@ const TM_SEGMENTS: Record<EventCategory, string> = {
 @Injectable()
 export class TicketmasterAdapter implements EventProviderPort {
   private readonly logger = new Logger(TicketmasterAdapter.name);
-  private readonly timeoutMs = 10_000;
 
   constructor(
     private readonly config: AppConfig,
@@ -77,9 +82,7 @@ export class TicketmasterAdapter implements EventProviderPort {
       );
     }
 
-    const json = await this.breaker.run(PROVIDER, () =>
-      this.getJson(url.toString()),
-    );
+    const json = await this.readJson(url.toString());
     const events = (json?._embedded?.events ?? []) as TmEvent[];
     const totalPages: number = json?.page?.totalPages ?? 0;
     // Discovery API rejects deep paging: (page + 1) * size must stay <= 1000.
@@ -141,7 +144,7 @@ export class TicketmasterAdapter implements EventProviderPort {
       externalId,
     )}.json?apikey=${this.config.ticketmaster.apiKey}`;
     try {
-      const json = await this.breaker.run(PROVIDER, () => this.getJson(url));
+      const json = await this.readJson(url);
       const event = json as TmEvent;
       const normalized = this.normalize(event);
 
@@ -183,9 +186,7 @@ export class TicketmasterAdapter implements EventProviderPort {
       if (venueId) url.searchParams.set('venueId', venueId);
       url.searchParams.set('size', '50');
       url.searchParams.set('sort', 'date,asc');
-      const json = await this.breaker.run(PROVIDER, () =>
-        this.getJson(url.toString()),
-      );
+      const json = await this.readJson(url.toString());
       return (json?._embedded?.events ?? []) as TmEvent[];
     } catch {
       return [];
@@ -249,16 +250,45 @@ export class TicketmasterAdapter implements EventProviderPort {
   }
 
   // ── helpers ───────────────────────────────────────────────
+  /**
+   * Read-only GET with retry. Retry is innermost (Section 12.2): each attempt goes through the
+   * breaker on its own, so every physical failure is counted. No retry once the circuit is open.
+   */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private async readJson(url: string): Promise<any> {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await this.breaker.run(PROVIDER, () =>
+          this.getJson(url, READ_TIMEOUT_MS),
+        );
+      } catch (err) {
+        const retryable =
+          err instanceof ProviderUnavailableError &&
+          attempt < READ_ATTEMPTS &&
+          this.breaker.state(PROVIDER) !== 'OPEN';
+        if (!retryable) throw err;
+        const wait =
+          err instanceof TmUnavailableError && err.retryAfterMs !== undefined
+            ? err.retryAfterMs
+            : RETRY_MIN_MS + Math.random() * (RETRY_MAX_MS - RETRY_MIN_MS);
+        this.logger.warn(
+          `Ticketmaster retry ${attempt + 1}/${READ_ATTEMPTS} in ${Math.round(wait)}ms`,
+        );
+        await new Promise((r) => setTimeout(r, wait));
+      }
+    }
+  }
+
   // External JSON is intentionally untyped at the boundary; normalize() maps it to DTOs.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  private async getJson(url: string): Promise<any> {
+  private async getJson(url: string, timeoutMs: number): Promise<any> {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const res = await fetch(url, { signal: controller.signal });
       if (res.status >= 500 || res.status === 429) {
         this.logger.warn(`Ticketmaster unavailable: HTTP ${res.status}`);
-        throw new ProviderUnavailableError('ticketmaster');
+        throw new TmUnavailableError(retryAfterMs(res.headers.get('retry-after')));
       }
       if (!res.ok) {
         this.logger.warn(`Ticketmaster ${res.status} for ${url}`);
@@ -268,7 +298,7 @@ export class TicketmasterAdapter implements EventProviderPort {
     } catch (err) {
       if (err instanceof ProviderUnavailableError) throw err;
       this.logger.warn(
-        `Ticketmaster unavailable: ${controller.signal.aborted ? `timeout after ${this.timeoutMs}ms` : String(err)}`,
+        `Ticketmaster unavailable: ${controller.signal.aborted ? `timeout after ${timeoutMs}ms` : String(err)}`,
       );
       throw new ProviderUnavailableError('ticketmaster');
     } finally {
@@ -356,6 +386,21 @@ export class TicketmasterAdapter implements EventProviderPort {
       ],
     };
   }
+}
+
+/** Unavailable error carrying Ticketmaster's Retry-After hint (429/503), if any. */
+class TmUnavailableError extends ProviderUnavailableError {
+  constructor(readonly retryAfterMs?: number) {
+    super('ticketmaster');
+  }
+}
+
+/** Retry-After header (delta seconds) → ms, capped so a request never stalls for long. */
+function retryAfterMs(header: string | null): number | undefined {
+  const seconds = Number(header);
+  return header && Number.isFinite(seconds) && seconds >= 0
+    ? Math.min(seconds * 1000, 5_000)
+    : undefined;
 }
 
 /** Geohash encoder (Ticketmaster's geoPoint param; `latlong` is deprecated). */

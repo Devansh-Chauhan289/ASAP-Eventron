@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { HotelSearchPanel } from "@/components/stays/HotelSearchPanel";
+import { RideEstimatesPanel } from "@/components/rides/RideEstimatesPanel";
 import { apiFetch, ApiClientError } from "@/lib/api";
 import { formatMoney } from "@/lib/money";
 
@@ -156,6 +157,12 @@ export default function TripDetailPage({ params }: { params: { id: string } }) {
                   ))}
               </ul>
             </div>
+
+            <RideEstimatesPanel
+              className="mt-6"
+              venueGeo={destination?.geo ?? null}
+              venueLabel={destination?.city ?? undefined}
+            />
 
             <HotelSearchPanel
               className="mt-6"

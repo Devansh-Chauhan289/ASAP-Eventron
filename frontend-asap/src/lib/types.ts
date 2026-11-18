@@ -240,3 +240,32 @@ export interface TripResource {
   };
   failedLegs?: { name: string; reason: string; refund: Money }[];
 }
+// ── Rides (test provider today; live ride APIs later) ──
+export type RideCategory = "bike" | "auto" | "economy" | "comfort" | "xl" | "premium" | "taxi";
+
+export interface RideOffer {
+  provider: string;
+  product: string;
+  category: RideCategory;
+  capacity: number;
+  etaMinutes: number;
+  surge: number;
+  price: { low: Money; high: Money };
+  deepLink: string;
+}
+
+export interface RideEstimateBody {
+  pickupLat: number;
+  pickupLng: number;
+  dropoffLat: number;
+  dropoffLng: number;
+  dropoffLabel?: string;
+  countryCode?: string;
+}
+
+export interface RideEstimateResponse {
+  market: string;
+  route: { distanceMeters: number; durationSeconds: number; source: "osrm" | "straight-line" };
+  data: RideOffer[];
+  sandbox: boolean;
+}

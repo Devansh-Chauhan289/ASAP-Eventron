@@ -4,11 +4,12 @@ import { PrismaModule } from './prisma/prisma.module';
 import { AppBullModule } from './queue/bullmq.module';
 import { OutboxModule } from './outbox/outbox.module';
 import { IdempotencyModule } from './idempotency/idempotency.module';
+import { CacheModule } from './cache/cache.module';
 import { HealthController } from './health/health.controller';
 
 /**
  * Shared kernel aggregator. Pulls together the @Global cross-cutting modules (config, prisma,
- * queues, outbox/event-bus, idempotency) so every context can rely on them without re-importing.
+ * queues, outbox/event-bus, idempotency, cache) so every context can rely on them without re-importing.
  */
 @Global()
 @Module({
@@ -18,6 +19,7 @@ import { HealthController } from './health/health.controller';
     AppBullModule,
     OutboxModule,
     IdempotencyModule,
+    CacheModule,
   ],
   controllers: [HealthController],
   exports: [
@@ -26,6 +28,7 @@ import { HealthController } from './health/health.controller';
     AppBullModule,
     OutboxModule,
     IdempotencyModule,
+    CacheModule,
   ],
 })
 export class SharedModule {}
